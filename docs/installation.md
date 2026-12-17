@@ -21,7 +21,7 @@ What it does:
 1. detects `opencode2` and its version; warns when it differs from the tested build;
 2. prints every file it will create/overwrite **before** writing;
 3. backs up any pre-existing target into `<config-dir>/security-guard-backup-<timestamp>/`;
-4. installs `plugin/security-guard.js` into the scope's `plugins/` directory;
+4. installs `plugin/security-guard.js` and `plugin/security-guard-engine.js` into the scope's `plugins/` directory;
 5. installs the generated `opencode.jsonc` (permissions + watcher + `share`):
    - if a config already exists **without** permissions → refuses without `--merge`, printing a manual recipe;
    - with `--merge` → preserves all unrelated keys; our `permissions`, `watcher`, and `share` win conflicts;
@@ -123,7 +123,7 @@ node scripts/doctor.mjs --live
 
 The installer will:
 
-1. Replace the plugin at `plugins/security-guard.js` and the config at `opencode.jsonc` with the new paths;
+1. Replace the plugin files at `plugins/security-guard.js` + `plugins/security-guard-engine.js` and the config at `opencode.jsonc` with the new paths;
 2. **Automatically migrate** the heartbeat data directory from the old name to the new one;
 3. Preserve any unrelated config keys you may have (`--merge`).
 
@@ -156,7 +156,7 @@ node scripts/doctor.mjs --live   # expect it to complain — that proves rollbac
 
 ## Manual installation (no installer)
 
-1. Copy `plugin/security-guard.js` to `~/.config/opencode/plugins/` (global) or `<project>/.opencode/plugins/`.
+1. Copy `plugin/security-guard.js` and `plugin/security-guard-engine.js` to `~/.config/opencode/plugins/` (global) or `<project>/.opencode/plugins/`.
 2. Merge the `permissions` array, `watcher.ignore`, and `"share": "disabled"` from `config/opencode.jsonc` into your config — keep our exceptions **after** the denies they exempt.
 3. Restart the service; run the doctor.
 4. Optionally append `policy/AGENTS.md` content between markers in your global `AGENTS.md`.

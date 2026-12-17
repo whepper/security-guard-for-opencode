@@ -1,5 +1,5 @@
 /**
- * Drift test: derived artifacts (config/opencode.jsonc and the plugin's
+ * Drift test: derived artifacts (config/opencode.jsonc and the engine's
  * generated guard-policy block) MUST match policy/policy.jsonc.
  * Equivalent to `node scripts/generate-config.mjs --check` but wired into
  * the test suite so plain `npm test` catches drift too.
@@ -18,8 +18,12 @@ test("generated artifacts match policy source (no drift)", () => {
   })
 })
 
-test("plugin file passes Node syntax check", () => {
+test("plugin and engine files pass Node syntax check", () => {
   execFileSync(process.execPath, ["--check", path.join(ROOT, "plugin", "security-guard.js")], {
+    cwd: ROOT,
+    stdio: "pipe",
+  })
+  execFileSync(process.execPath, ["--check", path.join(ROOT, "plugin", "security-guard-engine.js")], {
     cwd: ROOT,
     stdio: "pipe",
   })

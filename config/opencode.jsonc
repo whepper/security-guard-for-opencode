@@ -161,8 +161,10 @@
     { "action": "edit", "resource": "*security-guard.config.json", "effect": "deny" },
     // SG-WRT-009: Self-protection: the guard heartbeat file. A forged health.json disables fail-open detection. (Scoped to the file name so repository paths are unaffected.)
     { "action": "edit", "resource": "*security-guard-for-opencode/health.json", "effect": "deny" },
-    // SG-WRT-010: Self-protection: editing the guard plugin itself is legitimate only during guard development.
+    // SG-WRT-010: Self-protection: editing the guard plugin adapter is legitimate only during guard development.
     { "action": "edit", "resource": "*security-guard.js", "effect": "ask" },
+    // SG-WRT-010b: Self-protection: editing the guard decision engine is legitimate only during guard development.
+    { "action": "edit", "resource": "*security-guard-engine.js", "effect": "ask" },
     // SG-WRT-011: Self-protection: the policy source of truth; derived artifacts regenerate from it.
     { "action": "edit", "resource": "*policy/policy.jsonc", "effect": "ask" },
     // SG-RC-001: Shell startup file — THE incident vector (docs/incident-2026-08-21.md). Often contains exported API keys. strict profile denies.

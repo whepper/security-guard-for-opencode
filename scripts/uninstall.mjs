@@ -6,6 +6,7 @@
  *
  * Removes:
  *   - <config-dir>/plugins/security-guard.js
+ *   - <config-dir>/plugins/security-guard-engine.js
  *   - <config-dir>/plugins/security-guard.config.json (if present)
  *   - the generated config ONLY if it still matches this repository's
  *     generated output byte-for-byte (otherwise it is left in place and the
@@ -34,9 +35,11 @@ const cfgDir =
     ? path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"), "opencode")
     : path.join(process.cwd(), ".opencode")
 const pluginFile = path.join(cfgDir, "plugins", "security-guard.js")
+const engineFile = path.join(cfgDir, "plugins", "security-guard-engine.js")
 const cfgOverride = path.join(cfgDir, "plugins", "security-guard.config.json")
 const configFile = path.join(cfgDir, "opencode.jsonc")
 const repoPlugin = readFileSync(path.join(ROOT, "plugin", "security-guard.js"))
+const repoEngine = readFileSync(path.join(ROOT, "plugin", "security-guard-engine.js"))
 const repoConfig = readFileSync(path.join(ROOT, "config", "opencode.jsonc"))
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex")
 
@@ -47,6 +50,11 @@ if (existsSync(pluginFile)) {
   plan.push({ file: pluginFile, kind: drifted ? "DRIFTED-PLUGIN" : "plugin", remove: true })
 } else {
   console.log(`no plugin at ${pluginFile}`)
+}
+if (existsSync(engineFile)) {
+  const installed = readFileSync(engineFile)
+  const drifted = sha256(installed) !== sha256(repoEngine)
+  plan.push({ file: engineFile, kind: drifted ? "DRIFTED-ENGINE" : "engine", remove: true })
 }
 if (existsSync(cfgOverride)) plan.push({ file: cfgOverride, kind: "override-config", remove: true })
 

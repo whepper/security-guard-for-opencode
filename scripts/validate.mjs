@@ -29,6 +29,7 @@ check("required files exist", () => {
     "policy/policy.jsonc",
     "config/opencode.jsonc",
     "plugin/security-guard.js",
+    "plugin/security-guard-engine.js",
     "scripts/generate-config.mjs", "scripts/jsonc.mjs",
     "docs/architecture.md", "docs/threat-model.md", "docs/limitations.md",
     "docs/incident-2026-08-21.md", "docs/mcp.md", "docs/installation.md",
@@ -69,14 +70,17 @@ check("config/opencode.jsonc parses and matches generated output", () => {
   if (!cfg.watcher?.ignore?.length) throw new Error("watcher ignores missing")
 })
 
-check("plugin passes Node syntax check and carries consistent metadata", () => {
+check("plugin files pass Node syntax check and carry consistent metadata", () => {
   execFileSync(process.execPath, ["--check", path.join(ROOT, "plugin/security-guard.js")], { cwd: ROOT, stdio: "pipe" })
-  const src = readFileSync(path.join(ROOT, "plugin/security-guard.js"), "utf8")
+  execFileSync(process.execPath, ["--check", path.join(ROOT, "plugin/security-guard-engine.js")], { cwd: ROOT, stdio: "pipe" })
+  const src = readFileSync(path.join(ROOT, "plugin/security-guard-engine.js"), "utf8")
   const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"))
   const m = src.match(/export const PLUGIN_VERSION = "([^"]+)"/)
   if (!m) throw new Error("PLUGIN_VERSION missing")
   if (m[1] !== pkg.version) throw new Error(`PLUGIN_VERSION ${m[1]} != package.json ${pkg.version}`)
-  if (!src.includes("BEGIN GENERATED GUARD POLICY")) throw new Error("generated guard block missing")
+  if (!src.includes("BEGIN GENERATED GUARD POLICY")) throw new Error("generated guard block missing in engine")
+  const adapter = readFileSync(path.join(ROOT, "plugin/security-guard.js"), "utf8")
+  if (!adapter.includes('from "./security-guard-engine.js"')) throw new Error("adapter must import from engine module")
 })
 
 check("bypass corpus parses and is balanced", () => {

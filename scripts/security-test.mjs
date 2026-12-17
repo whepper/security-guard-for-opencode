@@ -63,6 +63,12 @@ if (!pluginPath || !existsSync(pluginPath)) {
   record("UNSUPPORTED", "plugin file located", "not found in project or global scope; pass --plugin <path>")
 } else {
   record("PASS", "plugin file located", pluginPath)
+  const enginePath = path.join(path.dirname(pluginPath), "security-guard-engine.js")
+  if (!existsSync(enginePath)) {
+    record("FAIL", "engine file located", `missing ${enginePath} — reinstall both plugin files`)
+  } else {
+    record("PASS", "engine file located", enginePath)
+  }
   try {
     const mod = await import(pathToFileURL(pluginPath).href)
     const P = JSON.parse(JSON.stringify(mod.GENERATED_GUARD_POLICY))
