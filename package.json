@@ -13,7 +13,7 @@
     "generate": "node scripts/generate-config.mjs",
     "validate": "node scripts/validate.mjs",
     "scan": "node scripts/scan-secrets.mjs",
-    "check": "node --check plugin/security-guard.js && node scripts/validate.mjs && node scripts/scan-secrets.mjs",
+    "check": "node --check plugin/security-guard.js && node --check plugin/security-guard-engine.js && node scripts/validate.mjs && node scripts/scan-secrets.mjs",
     "doctor": "node scripts/doctor.mjs",
     "security-test": "node scripts/security-test.mjs",
     "uninstall": "node scripts/uninstall.mjs"

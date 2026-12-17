@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const PLUGIN_SRC = path.join(ROOT, "plugin", "security-guard.js")
+const ENGINE_SRC = path.join(ROOT, "plugin", "security-guard-engine.js")
 const CONFIG_SRC = path.join(ROOT, "config", "opencode.jsonc")
 
 const args = process.argv.slice(2)
@@ -84,7 +85,8 @@ const configFile = path.join(cfgDir, "opencode.jsonc")
 // --- 3. plan --------------------------------------------------------------------
 const plan = [
   { op: "mkdir", path: pluginDir },
-  { op: "write", path: path.join(pluginDir, "security-guard.js"), src: PLUGIN_SRC, label: "guard plugin (Layer 4)" },
+  { op: "write", path: path.join(pluginDir, "security-guard.js"), src: PLUGIN_SRC, label: "guard plugin adapter (Layer 4)" },
+  { op: "write", path: path.join(pluginDir, "security-guard-engine.js"), src: ENGINE_SRC, label: "guard decision engine (Layer 4)" },
 ]
 
 const existingConfig = existsSync(configFile) ? readFileSync(configFile, "utf8") : null
@@ -114,7 +116,8 @@ if (!existingConfig) {
   finalConfigText = JSON.stringify(merged, null, 2) + "\n"
   plan.length = 0 // rebuild plan fully
   plan.push({ op: "mkdir", path: pluginDir })
-  plan.push({ op: "write", path: path.join(pluginDir, "security-guard.js"), src: PLUGIN_SRC, label: "guard plugin (Layer 4)" })
+  plan.push({ op: "write", path: path.join(pluginDir, "security-guard.js"), src: PLUGIN_SRC, label: "guard plugin adapter (Layer 4)" })
+  plan.push({ op: "write", path: path.join(pluginDir, "security-guard-engine.js"), src: ENGINE_SRC, label: "guard decision engine (Layer 4)" })
   plan.push({
     op: "write",
     path: configFile,

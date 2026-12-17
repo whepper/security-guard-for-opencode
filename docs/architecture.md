@@ -28,7 +28,7 @@ Four independent, individually imperfect layers. No layer is trusted to work alo
 `policy/policy.jsonc` is the only hand-edited policy. Every rule carries a stable ID (`SG-*` native, `GG-*` guard), an effect, and a rationale. `scripts/generate-config.mjs` derives:
 
 - `config/opencode.jsonc` — the native rule array and watcher list (IDs/reasons become comments because the V2 schema strips unknown fields — verified);
-- the compiled rule block inside `plugin/security-guard.js` between generated-policy markers.
+- the compiled rule block inside `plugin/security-guard-engine.js` between generated-policy markers.
 
 Tests enforce this derivation (`tests/unit/drift.test.js`) so the layers cannot silently diverge.
 
@@ -60,16 +60,16 @@ Advisory instructions (`policy/AGENTS.md`): never seek/print/transmit secrets, n
 
 ## Layer 4 — execution-time guard plugin
 
-Single dependency-free ESM file targeting the verified V2 plugin API:
+Two dependency-free ESM files targeting the verified V2 plugin API:
 
-- default export is an **object** `{ id, setup(ctx) }` (a bare function fails schema validation — probed);
-- hooks registered in `setup`: `ctx.tool.hook("execute.before")` and `ctx.permission.hook("evaluate")`;
+- `plugin/security-guard.js` — the **adapter**: default export is an **object** `{ id, setup(ctx) }` (a bare function fails schema validation — probed); registers hooks in `setup` via `ctx.tool.hook("execute.before")` / `ctx.tool.hook("execute.after")` / `ctx.permission.hook("evaluate")`; owns the heartbeat, filesystem resolvers, and session state. Re-exports the engine for backward compatibility.
+- `plugin/security-guard-engine.js` — the **pure decision engine**: all analysis logic (path classification, command analysis, MCP classification, provenance stores) with zero side effects and no I/O. Unit-tested independently with plain Node.
 - `permission.evaluate` sees post-rules decisions and may escalate `allow→ask/deny`; it cannot weaken a configured deny;
 - the tool hook closes gaps whose permission resources are not paths (grep/glob) and blocks hard-denied shell operations with a structured message;
 - a pure decision engine does all analysis (path classification with case folding for APFS/NTFS and shell-word normalization for quoting/backslash artifacts, command segmentation/tokenization, reader/interpreter/transformer/sender/archive/git verb classes, **re-entry wrapper recursion** (`bash -c`, `eval`, `env`, `sudo`, `watch`, `xargs`), env-dump and secret-variable detection (bare `export`/`declare` and `${VAR:-x}` operators included), `$VAR`/`${!VAR}`/`$IFS` indirection, alias-definition bodies, glob-exemplar matching (`GGR-GLOB-001`), broad-root archive/history/search asks (`GGA-DIR-001`, `GGG-HIST-001`, `GGR-SEARCH-001`), procfs rules (`GG-PROC-*`), curated content viewers, same-command temp-copy provenance via tracked `cp` **plus** a bounded session copy store (`createCopyProvenanceStore`, populated post-execution and cleared on `rm`/overwrite), `--kubeconfig` flag pointers, guard self-protection on write-class operations, and protected-reference scanning of script content at write time). It is unit-tested without OpenCode;
 - diagnostics are value-free: rule ID, category, matched **basename** only — never command text, variable values, or file contents;
 - **fail-open reality**: if the plugin throws during load, OpenCode logs a WARN and continues without it (probed on beta-18219). Countermeasure: the plugin writes a heartbeat JSON (`~/.local/share/security-guard-for-opencode/health.json`) as the very first setup step, and `scripts/doctor.mjs --live` **fails** when it is missing, stale, non-`active`, or records a dead pid, or when logs show load failures.
-- **self-protection**: the guard treats its own files as assets. Writes to `security-guard.config.json` and `health.json` are denied, writes to `security-guard.js`/`policy.jsonc` require approval, reads stay free; the same rules exist natively (`SG-WRT-008..011`) so they hold when the plugin is absent.
+- **self-protection**: the guard treats its own files as assets. Writes to `security-guard.config.json` and `health.json` are denied, writes to `security-guard.js`/`security-guard-engine.js`/`policy.jsonc` require approval, reads stay free; the same rules exist natively (`SG-WRT-008..011`) so they hold when the plugin is absent.
 
 ## Network control (future fifth layer)
 

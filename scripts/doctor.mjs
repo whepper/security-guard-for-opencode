@@ -80,11 +80,14 @@ const scopes =
   ] : scopeArg === "global" ? [["global", globalCfgDir]] : [["project", projectCfgDir]]
 
 let foundPlugin = null
+let foundEngine = null
 let foundConfig = null
 for (const [name, dir] of scopes) {
   const p = path.join(dir, "plugins", "security-guard.js")
+  const e = path.join(dir, "plugins", "security-guard-engine.js")
   const c = path.join(dir, "opencode.jsonc")
   if (existsSync(p)) ok(`plugin present in ${name} scope: ${p}`), (foundPlugin ??= p)
+  if (existsSync(e)) ok(`engine present in ${name} scope: ${e}`), (foundEngine ??= e)
   if (existsSync(c)) {
     try {
       parseJsonc(readFileSync(c, "utf8"))
@@ -96,6 +99,7 @@ for (const [name, dir] of scopes) {
   }
 }
 if (!foundPlugin) bad("plugin security-guard.js not found in any checked scope")
+if (!foundEngine) bad("engine security-guard-engine.js not found in any checked scope")
 if (!foundConfig) bad("generated opencode.jsonc not found in any checked scope")
 
 // --- plugin version ----------------------------------------------------------
@@ -104,11 +108,18 @@ if (foundPlugin) {
   const repoSrc = readFileSync(path.join(ROOT, "plugin", "security-guard.js"), "utf8")
   const installedSrc = readFileSync(foundPlugin, "utf8")
   const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"))
-  const vInstalled = installedSrc.match(/export const PLUGIN_VERSION = "([^"]+)"/)?.[1]
-  if (vInstalled === pkg.version) ok(`plugin version ${vInstalled}`)
-  else bad(`plugin version ${vInstalled ?? "?"} != repository ${pkg.version} — reinstall`)
   if (installedSrc !== repoSrc) warn("installed plugin differs from repository copy (local modifications?)")
-  if (!installedSrc.includes("BEGIN GENERATED GUARD POLICY")) bad("installed plugin lacks generated policy block")
+  if (!installedSrc.includes('from "./security-guard-engine.js"')) bad("installed plugin does not import the engine module — reinstall")
+}
+if (foundEngine) {
+  const repoEngine = readFileSync(path.join(ROOT, "plugin", "security-guard-engine.js"), "utf8")
+  const installedEngine = readFileSync(foundEngine, "utf8")
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"))
+  const vInstalled = installedEngine.match(/export const PLUGIN_VERSION = "([^"]+)"/)?.[1]
+  if (vInstalled === pkg.version) ok(`engine version ${vInstalled}`)
+  else bad(`engine version ${vInstalled ?? "?"} != repository ${pkg.version} — reinstall`)
+  if (installedEngine !== repoEngine) warn("installed engine differs from repository copy (local modifications?)")
+  if (!installedEngine.includes("BEGIN GENERATED GUARD POLICY")) bad("installed engine lacks generated policy block")
 }
 
 // --- heartbeat -----------------------------------------------------------------
@@ -301,7 +312,7 @@ if (live) {
         const isFailureRecord =
           (level === "WARN" || level === "ERROR") &&
           /failed to load plugin/.test(line) &&
-          /(target|path)=\S*security-guard\.js/.test(line)
+          /(target|path)=\S*security-guard(-engine)?\.js/.test(line)
         if (isFailureRecord) failedLine = true
       }
     }

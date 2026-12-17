@@ -28,7 +28,9 @@ jobs:
       - name: Policy drift check (generated artifacts match source)
         run: node scripts/generate-config.mjs --check
       - name: Plugin syntax
-        run: node --check plugin/security-guard.js
+        run: |
+          node --check plugin/security-guard.js
+          node --check plugin/security-guard-engine.js
       - name: Secret scan (dependency-free)
         run: node scripts/scan-secrets.mjs
 

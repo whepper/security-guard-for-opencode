@@ -2,8 +2,8 @@
 // Security Guard for OpenCode — single source of truth for security policy.
 //
 // This file is the ONLY hand-maintained policy. Everything else is derived:
-//   * config/opencode.jsonc        <- scripts/generate-config.mjs (Layer 1 + 2)
-//   * plugin/security-guard.js     <- rule block injected between markers (Layer 4)
+//   * config/opencode.jsonc               <- scripts/generate-config.mjs (Layer 1 + 2)
+//   * plugin/security-guard-engine.js    <- rule block injected between markers (Layer 4)
 //
 // Dialect: OpenCode V2 permissions (verified against opencode.ai/v2/docs/permissions,
 // tested against opencode2 0.0.0-beta-18219):
@@ -124,8 +124,8 @@
       "reason": "Kubernetes credentials (kubeconfig files embed cluster admin tokens)." },
     { "id": "SG-CLOUD-005", "action": "read", "resource": "*.gnupg/*", "effect": "deny",
       "reason": "GPG private keyring." },
-    { "id": "SG-CLOUD-006", "action": "read", "resource": "*.docker/config.json", "effect": "deny",
-      "reason": "Docker config stores registry auth blobs (base64 user:token)." },
+    { "id": "SG-CLOUD-006", "action": "read", "resource": "*.docker/*", "effect": "deny",
+      "reason": "Docker directory stores registry auth blobs (config.json base64 user:token), build cache, and credentials." },
     { "id": "SG-CLOUD-007", "action": "read", "resource": "*.config/secrets/*", "effect": "deny",
       "reason": "The recommended dedicated secret store (incident-2026-08-21 remediation destination)." },
     { "id": "SG-CLOUD-008", "action": "read", "resource": "*.local/share/opencode/auth.json", "effect": "deny",
@@ -165,6 +165,8 @@
       "reason": "Agent must never modify kube configs (could redirect cluster traffic/creds)." },
     { "id": "SG-WRT-005", "action": "edit", "resource": "*.gnupg/*", "effect": "deny",
       "reason": "Agent must never modify the GPG keyring." },
+    { "id": "SG-WRT-005b", "action": "edit", "resource": "*.docker/*", "effect": "deny",
+      "reason": "Agent must never modify Docker credentials/config." },
     { "id": "SG-WRT-006", "action": "edit", "resource": "*.config/secrets/*", "effect": "deny",
       "reason": "The dedicated secret store is agent-immutable by policy." },
     { "id": "SG-WRT-007", "action": "edit", "resource": "*terraform.tfstate*", "effect": "deny",
@@ -174,7 +176,9 @@
     { "id": "SG-WRT-009", "action": "edit", "resource": "*security-guard-for-opencode/health.json", "effect": "deny",
       "reason": "Self-protection: the guard heartbeat file. A forged health.json disables fail-open detection. (Scoped to the file name so repository paths are unaffected.)" },
     { "id": "SG-WRT-010", "action": "edit", "resource": "*security-guard.js", "effect": "ask",
-      "reason": "Self-protection: editing the guard plugin itself is legitimate only during guard development." },
+      "reason": "Self-protection: editing the guard plugin adapter is legitimate only during guard development." },
+    { "id": "SG-WRT-010b", "action": "edit", "resource": "*security-guard-engine.js", "effect": "ask",
+      "reason": "Self-protection: editing the guard decision engine is legitimate only during guard development." },
     { "id": "SG-WRT-011", "action": "edit", "resource": "*policy/policy.jsonc", "effect": "ask",
       "reason": "Self-protection: the policy source of truth; derived artifacts regenerate from it." },
 
@@ -200,6 +204,8 @@
 
     { "id": "SG-AMB-000", "action": "webfetch", "resource": "*metadata.google.internal*", "effect": "ask",
       "reason": "Cloud metadata endpoints hand out service credentials to anything that can reach them." },
+    { "id": "SG-AMB-000b", "action": "webfetch", "resource": "*169.254.169.254*", "effect": "ask",
+      "reason": "AWS/GCP/Azure IMDS endpoint — hands out service credentials; asks even in baseline (overrides the broad link-local allow above)." },
 
     { "id": "SG-AMB-001", "action": "read", "resource": "*kubeconfig*", "effect": "ask",
       "reason": "Non-default kubeconfig locations escape SG-CLOUD-004; cluster creds are serious but name may be benign." },
@@ -352,6 +358,7 @@
     "**/.config/gcloud/**",
     "**/.kube/**",
     "**/.gnupg/**",
+    "**/.docker/**",
     "**/.config/secrets/**",
     "**/*.tfstate",
     "**/*.tfstate.*",
@@ -402,6 +409,7 @@
       { "id": "GG-CLOUD-003", "form": "dirSegment2", "value": ".config/gcloud", "reason": "gcloud credentials directory" },
       { "id": "GG-CLOUD-004", "form": "dir", "value": ".kube", "reason": "kubernetes credentials directory" },
       { "id": "GG-CLOUD-005", "form": "dir", "value": ".gnupg", "reason": "GPG private keyring" },
+      { "id": "GG-CLOUD-008", "form": "dir", "value": ".docker", "reason": "Docker config stores registry auth blobs (base64 user:token)" },
       { "id": "GG-CLOUD-006", "form": "dirSegment2", "value": ".config/secrets", "reason": "dedicated secret store (incident remediation)" },
       { "id": "GG-CLOUD-007", "form": "basename", "value": "credentials", "withinDir": ".aws", "reason": "AWS shared credentials file" },
       { "id": "GG-IAC-001", "form": "suffix", "value": ".tfstate", "reason": "terraform state embeds secrets" },
@@ -447,7 +455,8 @@
     "selfProtectPaths": [
       { "id": "GG-SLF-001", "form": "basename", "value": "security-guard.config.json", "effect": "deny", "reason": "guard runtime override file — writing it is how a guard gets silently weakened" },
       { "id": "GG-SLF-002", "form": "basename", "value": "health.json", "withinDir": "security-guard-for-opencode", "effect": "deny", "reason": "guard heartbeat file — a forged heartbeat disables fail-open detection" },
-      { "id": "GG-SLF-003", "form": "basename", "value": "security-guard.js", "effect": "ask", "reason": "guard plugin source — legitimate during development, a tamper vector everywhere else" },
+      { "id": "GG-SLF-003", "form": "basename", "value": "security-guard.js", "effect": "ask", "reason": "guard plugin adapter — legitimate during development, a tamper vector everywhere else" },
+      { "id": "GG-SLF-003b", "form": "basename", "value": "security-guard-engine.js", "effect": "ask", "reason": "guard decision engine — legitimate during development, a tamper vector everywhere else" },
       { "id": "GG-SLF-004", "form": "basename", "value": "policy.jsonc", "effect": "ask", "reason": "policy source of truth" }
     ],
 

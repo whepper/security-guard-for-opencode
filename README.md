@@ -67,7 +67,7 @@ We do not use the phrase "prevents data exfiltration." The accurate claim: *redu
 1. **Native OpenCode permissions** (`config/opencode.jsonc`, generated from `policy/policy.jsonc`): 75 ordered V2 rules — deny high-confidence secrets, ask on ambiguous names, deny/ask on the guard's own files, allow ordinary work.
 2. **Watcher exclusions**: reduce accidental discovery/indexing. *Not* a security boundary.
 3. **Agent policy** (`policy/AGENTS.md`): behavioral guidance only, never enforcement.
-4. **Execution-time guard** (`plugin/security-guard.js`): inspects tool calls semantically — interpreter reads, `base64`/`xxd` transforms, `curl @file`, environment dumps, git-history access, temp-copy provenance — where path rules cannot reach.
+4. **Execution-time guard** (`plugin/security-guard.js` + `plugin/security-guard-engine.js`): inspects tool calls semantically — interpreter reads, `base64`/`xxd` transforms, `curl @file`, environment dumps, git-history access, temp-copy provenance — where path rules cannot reach.
 
 Details: [docs/architecture.md](docs/architecture.md).
 
@@ -107,7 +107,7 @@ The output ends with a pasteable summary (guard/opencode/os versions + pass/fail
 | OpenCode V2 (`opencode2`) `0.0.0-beta-18219` | **tested** — config accepted, plugin loads, native enforcement demonstrated |
 | OpenCode V2 (`opencode2`) `0.0.0-beta-18230` | **tested** — full matrix incl. MCP enforcement |
 | OpenCode V2 (`opencode2`) `0.0.0-beta-18269` | **tested** — release smoke matrix (native + MCP) |
-| OpenCode V2 (`opencode2`) `0.0.0-beta-18743` | **unverified for v0.3.0 rules** — engine tests pass; live enforcement matrix not yet re-run (see verification log, 2026-09-01 entry) |
+| OpenCode V2 (`opencode2`) `0.0.0-beta-18743` | **unverified for v0.6.0 rules** — engine tests pass; live enforcement matrix not yet re-run (see verification log, 2026-09-01 entry) |
 | Other V2 betas | unverified — **run `scripts/doctor.mjs` and the smoke checklist after every upgrade**; plugin/config APIs are beta and may break |
 | OpenCode 1.x (`opencode`, V1 dialect) | unsupported; the V1 `permission` object syntax and `tool.execute.before` hooks differ fundamentally — see migration notes in [docs/installation.md](docs/installation.md) |
 

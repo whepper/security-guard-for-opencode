@@ -2,9 +2,9 @@
 /**
  * Generate all derived artifacts from policy/policy.jsonc (single source of truth):
  *
- *   1. config/opencode.jsonc      — OpenCode V2 permissions + watcher config (Layer 1+2)
- *   2. plugin/security-guard.js   — injects the compiled guard rule set between
- *                                   GENERATED-POLICY markers (Layer 4 inputs)
+ *   1. config/opencode.jsonc               — OpenCode V2 permissions + watcher config (Layer 1+2)
+ *   2. plugin/security-guard-engine.js   — injects the compiled guard rule set between
+ *                                        GENERATED-POLICY markers (Layer 4 inputs)
  *
  * Usage:
  *   node scripts/generate-config.mjs [--profile baseline|strict] [--check]
@@ -20,7 +20,7 @@ import { parseJsonc } from "./jsonc.mjs"
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const POLICY_PATH = path.join(ROOT, "policy", "policy.jsonc")
 const CONFIG_PATH = path.join(ROOT, "config", "opencode.jsonc")
-const PLUGIN_PATH = path.join(ROOT, "plugin", "security-guard.js")
+const ENGINE_PATH = path.join(ROOT, "plugin", "security-guard-engine.js")
 const BEGIN = "// ==== BEGIN GENERATED GUARD POLICY (regenerate via: node scripts/generate-config.mjs) ===="
 const END = "// ==== END GENERATED GUARD POLICY ===="
 
@@ -146,7 +146,7 @@ function injectGuardBlock(pluginText, block) {
   if (pluginText.includes("/* GENERATED-GUARD-MARKERS */")) {
     return pluginText.replace("/* GENERATED-GUARD-MARKERS */", block)
   }
-  throw new Error(`plugin/security-guard.js has no guard-policy markers (${BEGIN.slice(0, 40)}...)`)
+  throw new Error(`plugin/security-guard-engine.js has no guard-policy markers (${BEGIN.slice(0, 40)}...)`)
 }
 
 function main() {
@@ -156,8 +156,8 @@ function main() {
 
   const configText = renderConfig(policy, args.profile, rules)
   const guardBlock = renderGuardBlob(policy, args.profile)
-  let pluginText = readFileSync(PLUGIN_PATH, "utf8")
-  const newPluginText = injectGuardBlock(pluginText, guardBlock)
+  let engineText = readFileSync(ENGINE_PATH, "utf8")
+  const newEngineText = injectGuardBlock(engineText, guardBlock)
 
   if (args.check) {
     const currentConfig = readFileSync(CONFIG_PATH, "utf8")
@@ -165,8 +165,8 @@ function main() {
       console.error("DRIFT: config/opencode.jsonc does not match policy/policy.jsonc")
       process.exit(1)
     }
-    if (newPluginText !== pluginText) {
-      console.error("DRIFT: plugin/security-guard.js guard-policy block does not match policy/policy.jsonc")
+    if (newEngineText !== engineText) {
+      console.error("DRIFT: plugin/security-guard-engine.js guard-policy block does not match policy/policy.jsonc")
       process.exit(1)
     }
     console.log("check: derived artifacts match policy (no drift)")
@@ -174,12 +174,12 @@ function main() {
   }
 
   writeFileSync(CONFIG_PATH, configText)
-  if (newPluginText !== pluginText) writeFileSync(PLUGIN_PATH, newPluginText)
+  if (newEngineText !== engineText) writeFileSync(ENGINE_PATH, newEngineText)
   const counts = rules.reduce((acc, r) => ((acc[r.effect] = (acc[r.effect] ?? 0) + 1), acc), {})
   console.log(
     `generated config/opencode.jsonc (profile=${args.profile}, rules=${rules.length}: ` +
       `${counts.allow ?? 0} allow / ${counts.deny ?? 0} deny / ${counts.ask ?? 0} ask, ` +
-      `watcher ignores=${policy.watcherIgnore.length}) and refreshed plugin guard policy`
+      `watcher ignores=${policy.watcherIgnore.length}) and refreshed engine guard policy`
   )
 }
 
