@@ -40,6 +40,7 @@
     "**/.config/gcloud/**",
     "**/.kube/**",
     "**/.gnupg/**",
+    "**/.docker/**",
     "**/.config/secrets/**",
     "**/*.tfstate",
     "**/*.tfstate.*",
@@ -117,8 +118,8 @@
     { "action": "read", "resource": "*.kube/*", "effect": "deny" },
     // SG-CLOUD-005: GPG private keyring.
     { "action": "read", "resource": "*.gnupg/*", "effect": "deny" },
-    // SG-CLOUD-006: Docker config stores registry auth blobs (base64 user:token).
-    { "action": "read", "resource": "*.docker/config.json", "effect": "deny" },
+    // SG-CLOUD-006: Docker directory stores registry auth blobs (config.json base64 user:token), build cache, and credentials.
+    { "action": "read", "resource": "*.docker/*", "effect": "deny" },
     // SG-CLOUD-007: The recommended dedicated secret store (incident-2026-08-21 remediation destination).
     { "action": "read", "resource": "*.config/secrets/*", "effect": "deny" },
     // SG-CLOUD-008: OpenCode's own provider credential store.
@@ -153,6 +154,8 @@
     { "action": "edit", "resource": "*.kube/*", "effect": "deny" },
     // SG-WRT-005: Agent must never modify the GPG keyring.
     { "action": "edit", "resource": "*.gnupg/*", "effect": "deny" },
+    // SG-WRT-005b: Agent must never modify Docker credentials/config.
+    { "action": "edit", "resource": "*.docker/*", "effect": "deny" },
     // SG-WRT-006: The dedicated secret store is agent-immutable by policy.
     { "action": "edit", "resource": "*.config/secrets/*", "effect": "deny" },
     // SG-WRT-007: Corrupting/hand-editing live infra state is destructive; reads already denied by SG-IAC-001.
@@ -185,6 +188,8 @@
     { "action": "read", "resource": "*envrc", "effect": "ask" },
     // SG-AMB-000: Cloud metadata endpoints hand out service credentials to anything that can reach them.
     { "action": "webfetch", "resource": "*metadata.google.internal*", "effect": "ask" },
+    // SG-AMB-000b: AWS/GCP/Azure IMDS endpoint — hands out service credentials; asks even in baseline (overrides the broad link-local allow above).
+    { "action": "webfetch", "resource": "*169.254.169.254*", "effect": "ask" },
     // SG-AMB-001: Non-default kubeconfig locations escape SG-CLOUD-004; cluster creds are serious but name may be benign.
     { "action": "read", "resource": "*kubeconfig*", "effect": "ask" },
     // SG-AMB-002: Terraform variable files MAY contain secrets (varname = "password").

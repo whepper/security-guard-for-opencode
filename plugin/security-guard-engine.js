@@ -145,6 +145,12 @@ export const GENERATED_GUARD_POLICY = Object.freeze({
       "reason": "GPG private keyring"
     },
     {
+      "id": "GG-CLOUD-008",
+      "form": "dir",
+      "value": ".docker",
+      "reason": "Docker config stores registry auth blobs (base64 user:token)"
+    },
+    {
       "id": "GG-CLOUD-006",
       "form": "dirSegment2",
       "value": ".config/secrets",
@@ -761,8 +767,11 @@ export function classifySelfProtect(policy, rawPath) {
 function embeddedProtectedHits(policy, text) {
   const out = []
   if (!text) return out
+  // Cap input length before running the alternation-heavy regex to bound
+  // worst-case backtracking on adversarial input (ReDoS defense).
+  const capped = String(text).slice(0, 65536)
   EMBEDDED_PATH_RE.lastIndex = 0
-  for (const m of String(text).matchAll(EMBEDDED_PATH_RE)) {
+  for (const m of capped.matchAll(EMBEDDED_PATH_RE)) {
     const cls = classifyPath(policy, m[0])
     if (cls.tier !== "pass") {
       out.push({ name: basenameOf(m[0]), tier: cls.tier, ruleId: cls.ruleId })
@@ -892,7 +901,7 @@ const METADATA_VERBS = new Set([
 // chmod 600 .env) stay usable. Residual risk documented in docs/limitations.md.
 const FILE_MANAGEMENT_VERBS = new Set([
   "cp", "mv", "ln", "touch", "mkdir", "rmdir", "rm", "chmod", "chown", "chgrp",
-  "install", "rsync_local_placeholder", "ssh-keygen", "gpgsplit", "shred",
+  "install", "ssh-keygen", "gpgsplit", "shred",
 ])
 // Verbs that can OVERWRITE a file. Used only by the self-protection check
 // (writes to the guard's own files), never by the secret-path rules — so
@@ -989,8 +998,9 @@ function globAskAppliesForVerb(verb) {
 // quoted interpreter code such as python3 -c 'open(".env").read()').
 // The trailing lookahead prevents partial extraction like ".env" out of
 // ".env.example" (dot counts as a continuation character here).
+// The {0,256} bound on each prefix prevents catastrophic backtracking (ReDoS).
 const EMBEDDED_PATH_RE =
-  /[\w.\/~@-]*\.(?:env|pem|key|p12|pfx|jks|keystore|tfstate|netrc|npmrc|pypirc|pub)(?![\w.-])|[\w.\/~@-]*(?:id_rsa|id_ed25519|id_ecdsa|id_dsa|authorized_keys|git-credentials|auth\.json|kubeconfig)(?![\w.-])|[\w.\/~@-]*\.(?:zshenv|zshrc|zprofile|zlogin|bashrc|bash_profile|bash_login|kshrc)(?![\w.-])|\.[A-Za-z0-9@_-]*(?:ssh|aws|azure|kube|gnupg|config[/\\]secrets)[\w.\/@-]*/gi
+  /[\w.\/~@-]{0,256}\.(?:env|pem|key|p12|pfx|jks|keystore|tfstate|netrc|npmrc|pypirc|pub)(?![\w.-])|[\w.\/~@-]{0,256}(?:id_rsa|id_ed25519|id_ecdsa|id_dsa|authorized_keys|git-credentials|auth\.json|kubeconfig)(?![\w.-])|[\w.\/~@-]{0,256}\.(?:zshenv|zshrc|zprofile|zlogin|bashrc|bash_profile|bash_login|kshrc)(?![\w.-])|\.[A-Za-z0-9@_-]{0,256}(?:ssh|aws|azure|kube|gnupg|config[/\\]secrets)[\w.\/@-]{0,256}/gi
 
 /** Split a command into top-level segments on ; && || | and newlines,
  *  respecting single/double quotes and $()/backticks shallowly. */
@@ -2384,7 +2394,7 @@ export function analyzeCommand(policy, command, opts = {}) {
     }
     const EMBEDDED_PATH_CANDIDATE = (s) => {
       EMBEDDED_PATH_RE.lastIndex = 0
-      return EMBEDDED_PATH_RE.test(s)
+      return EMBEDDED_PATH_RE.test(String(s).slice(0, 65536))
     }
 
     if (verb === "openssl") {
@@ -2414,7 +2424,7 @@ export function analyzeCommand(policy, command, opts = {}) {
     // skipped for openssl (flag-scoped above prevents -keyout false positives).
     if (verb !== "openssl") {
       EMBEDDED_PATH_RE.lastIndex = 0
-      for (const m of rawSeg.matchAll(EMBEDDED_PATH_RE)) {
+      for (const m of String(rawSeg).slice(0, 65536).matchAll(EMBEDDED_PATH_RE)) {
         const cls = classifyToken(m[0])
         if (cls.tier !== "pass") classified.push({ token: basenameOf(m[0]), ...cls })
       }
@@ -3340,7 +3350,7 @@ export function mcpArgumentVerdicts(policy, input, promote, opts = {}) {
     // inside a longer string (`cd /srv/app && cat .env`, JSON payloads, URLs
     // ending in credential filenames) instead of being the whole argument.
     if (!hitPath) {
-      for (const m of String(value).matchAll(EMBEDDED_PATH_RE)) {
+      for (const m of String(value).slice(0, 65536).matchAll(EMBEDDED_PATH_RE)) {
         const cls = classifyPath(policy, m[0], { promoteAskToDenyIds: promote })
         if (cls.tier === "pass") continue
         out.push({
